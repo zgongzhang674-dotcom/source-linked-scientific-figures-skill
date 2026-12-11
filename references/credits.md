@@ -16,7 +16,7 @@ Useful primary documentation: [Artist.set_gid](https://matplotlib.org/stable/api
 
 ## Licenses and distribution
 
-SciencePlots 2.2.2 is MIT; its two style files are redistributed unchanged, with the original notice in `styles/SciencePlots-LICENSE.txt`. Their source paths are `scienceplots/styles/science.mplstyle` and `scienceplots/styles/misc/no-latex.mplstyle` in the installed distribution. Local overrides live in `scripts/figure.py`, not in the vendored files. The style source package comes from PyPI and its upstream repository, not from a proprietary figure/template.
+SciencePlots 2.2.2 is MIT; its two style files are redistributed with unchanged contents, with the original notice in `styles/SciencePlots-LICENSE.txt`. Their source paths are `scienceplots/styles/science.mplstyle` and `scienceplots/styles/misc/no-latex.mplstyle` in the installed distribution. Bundled filenames have an additional `.txt` suffix for the platform's text-resource packaging rules; Matplotlib reads them by explicit path. Local overrides live in `scripts/figure.py`, not in the vendored contents. The style source package comes from PyPI and its upstream repository, not from a proprietary figure/template.
 
 Other packages are installed by the environment, not vendored: Matplotlib's own license, NumPy BSD, CairoSVG LGPL-3.0-or-later, lxml BSD, fontTools MIT, Pillow HPND, pypdf BSD-3-Clause, openpyxl MIT. Use each dependency's distribution for its complete license notices. Fonts are environment resources; Noto CJK is available under SIL OFL. This package does not ship font binaries or proprietary artwork.
 

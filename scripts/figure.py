@@ -103,7 +103,7 @@ def build(spec_path,out):
     dpi = int(spec.get("dpi",300))
     if not (20 <= width <= 1000 and 20 <= height <= 1000 and 36 <= dpi <= 2400):
         raise ValueError("Unsupported dimensions/DPI")
-    style_files = [ROOT/"styles"/"science.mplstyle",ROOT/"styles"/"no-latex.mplstyle"]
+    style_files = [ROOT/"styles"/"science.mplstyle.txt",ROOT/"styles"/"no-latex.mplstyle.txt"]
     plt.style.use([str(p) for p in style_files])
     # Context-specific overrides: editable text, declared dimensions, multilingual labels.
     plt.rcParams.update({"svg.fonttype":"none","svg.hashsalt":"source-linked-figures-v1",

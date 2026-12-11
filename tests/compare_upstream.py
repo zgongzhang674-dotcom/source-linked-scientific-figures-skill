@@ -26,7 +26,7 @@ source=SKILL/'examples/measurements.csv'
 with source.open(newline='') as f:
     records=list(csv.DictReader(f))
 start=time.perf_counter()
-plt.style.use([str(SKILL/'styles/science.mplstyle'),str(SKILL/'styles/no-latex.mplstyle')])
+plt.style.use([str(SKILL/'styles/science.mplstyle.txt'),str(SKILL/'styles/no-latex.mplstyle.txt')])
 plt.rcParams.update({'svg.fonttype':'none','pdf.fonttype':42,'font.family':'DejaVu Sans','font.size':9,'savefig.bbox':None,'axes.formatter.use_mathtext':False})
 fig,ax=plt.subplots(figsize=(160/25.4,100/25.4),layout='constrained')
 groups=['Series A','Series B'];categories=['Control','Treatment']
