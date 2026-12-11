@@ -20,6 +20,7 @@ from lxml import etree
 
 from common import dump, font_for, identifier, number, read_json, read_table, sha, versions
 from export_svg import render
+from layers import supplied_lines
 
 ROOT = Path(__file__).resolve().parent.parent
 COLORS = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#444444"]
@@ -67,6 +68,21 @@ def limits(row,p,mult):
     return None
 
 
+def horizontal_limits(row,p):
+    x=num(row,p['x'])
+    if p.get('x_error'):
+        err=num(row,p['x_error'])
+        if err<0:
+            raise ValueError('Horizontal uncertainty magnitude cannot be negative')
+        return x-err,x+err
+    if p.get('x_error_low') or p.get('x_error_high'):
+        lo,hi=num(row,p['x_error_low']),num(row,p['x_error_high'])
+        if not lo<=x<=hi:
+            raise ValueError('Supplied horizontal interval must bracket x')
+        return lo,hi
+    return None
+
+
 def build(spec_path,out):
     spec_path,out = Path(spec_path).resolve(),Path(out).resolve()
     out.mkdir(parents=True,exist_ok=True)
@@ -110,8 +126,8 @@ def build(spec_path,out):
                          "pdf.fonttype":42,"text.usetex":False,"axes.formatter.use_mathtext":False,
                          "savefig.bbox":None,"font.size":spec.get("font_size",9),"axes.unicode_minus":False,
                          "axes.spines.top":False,"axes.spines.right":False,"xtick.top":False,"ytick.right":False,
-                         "xtick.minor.visible":False,"ytick.minor.visible":False})
-    alltext = "0123456789.-+e"+str(spec.get("title",""))+str(spec.get("caption",""))
+                         "xtick.minor.visible":False,"ytick.minor.visible":False,"path.simplify":False})
+    alltext = "0123456789.-+e"+str(spec.get("title",""))+str(spec.get("subtitle",""))+str(spec.get("caption",""))
     for p in spec["panels"]:
         alltext += "".join(str(v) for v in p.values())
         for r in tables[p["source"]]:
@@ -123,12 +139,13 @@ def build(spec_path,out):
         raise ValueError("columns must be between 1 and panel count")
     rows = math.ceil(len(spec["panels"])/cols)
     fig,axes = plt.subplots(rows,cols,figsize=(width/25.4,height/25.4),dpi=72,squeeze=False,layout="constrained")
-    if spec.get("title"):
-        fig.suptitle(spec["title"],fontsize=spec.get("font_size",9)+1)
+    if spec.get("title") or spec.get("subtitle"):
+        title="\n".join(str(spec[k]) for k in ("title","subtitle") if spec.get(k))
+        fig.suptitle(title,fontsize=spec.get("font_size",9)+1)
     if spec.get("caption"):
         # A bottom decoration participates in constrained-layout via supxlabel.
         fig.supxlabel("\n".join(textwrap.wrap(spec["caption"],max(35,int(width/1.7)))),fontsize=spec.get("font_size",9)-1)
-    bindings,axis_records,notices = [],[],[]
+    bindings,axis_records,notices,overlays = [],[],[],[]
     for ax in axes.flat[len(spec["panels"]):]:
         ax.set_visible(False)
     for p,ax in zip(spec["panels"],axes.flat):
@@ -153,10 +170,21 @@ def build(spec_path,out):
                 raise ValueError("Supply error_kind from the source; SD/SEM/CI are not interchangeable")
             if p.get("error") and (p.get("error_low") or p.get("error_high")):
                 raise ValueError("Use error magnitude OR interval endpoints")
+        if p.get('x_error') or p.get('x_error_low') or p.get('x_error_high'):
+            if kind not in ('scatter','line') or not p.get('x_error_kind'):
+                raise ValueError('Horizontal errors require numerical scatter/line axes and x_error_kind')
+            if p.get('x_error') and (p.get('x_error_low') or p.get('x_error_high')):
+                raise ValueError('Use horizontal magnitude OR interval endpoints')
         groupfield = p.get("group")
         groups = ordered([str(field(r,groupfield)) if groupfield else "Series" for r in data],p.get("group_order"),"group_order")
         palette = p.get("colors",{})
-        color_map = {g:palette.get(g,COLORS[i%len(COLORS)]) for i,g in enumerate(groups)}
+        color_map = {g:colors.to_hex(palette.get(g,COLORS[i%len(COLORS)])) for i,g in enumerate(groups)}
+        marker_map = {g:p.get("markers",{}).get(g,MARKERS[i%len(MARKERS)]) for i,g in enumerate(groups)}
+        if any(m not in MARKERS+["<",">","*","+","x"] for m in marker_map.values()):
+            raise ValueError("Unsupported marker; use an explicit standard marker")
+        alpha=number(p.get("marker_alpha",1),"marker_alpha")
+        if not 0<alpha<=1:
+            raise ValueError("marker_alpha must be greater than 0 and at most 1")
         for c in color_map.values():
             colors.to_rgba(c)
         categories = ordered([str(field(r,p["x"])) for r in data],p.get("category_order"),"category_order") if kind in ("bar","box","heatmap") else []
@@ -166,14 +194,18 @@ def build(spec_path,out):
             if len(keys)!=len(set(keys)):
                 raise ValueError("Duplicate categorical marks; do not silently aggregate replicates")
         ax.set_gid("panel-"+pid)
-        ax.set_title(p.get("title",pid.upper()),loc="left",fontweight="bold")
+        ax.set_title(p.get("title",pid.upper()),loc="left",fontweight=p.get("title_weight","bold"))
         if "x_label" not in p or "y_label" not in p:
             raise ValueError("Explicit x_label and y_label are required; include source units where applicable")
         ax.set_xlabel(p["x_label"])
         ax.set_ylabel(p["y_label"])
         axisrec = {"panel":pid,"kind":kind,"spec":p,"categories":categories,"row_categories":ycategories,
-                   "groups":groups,"colors":color_map,"series_legend":groups if groupfield else []}
-        extrema = []
+                   "groups":groups,"colors":color_map,"markers":marker_map,"marker_alpha":alpha,
+                   "legend_title":p.get("legend_title",""),"series_legend":groups if groupfield else []}
+        if p.get("grid"):
+            ax.grid(True,color="#e8e8e8",linewidth=.5)
+            ax.set_axisbelow(True)
+        extrema,x_extrema = [],[]
         series_lines = {}
         if kind=="heatmap":
             values = [num(r,p["value"])*mult for r in data]
@@ -189,7 +221,7 @@ def build(spec_path,out):
             gid = f"mark-{pid}-r{record}"
             group = str(field(row,groupfield)) if groupfield else "Series"
             gi = groups.index(group)
-            fields = {channel:p[channel] for channel in ("x","y","group","error","error_low","error_high","n","value") if p.get(channel)}
+            fields = {channel:p[channel] for channel in ("x","y","group","error","error_low","error_high","x_error","x_error_low","x_error_high","n","value") if p.get(channel)}
             bind = {"id":gid,"panel":pid,"kind":kind,"source":p["source"],"record":record,"table_row":row["table_row"],
                     "fields":fields,"raw":{k:field(row,v) for k,v in fields.items()},"group":group}
             color = color_map[group]
@@ -221,24 +253,37 @@ def build(spec_path,out):
                         item.set_gid(gid+"-"+role+str(i))
                 bind.update({"plot_x":x,"box":values,"box_fields":boxfields,"color":color})
                 extrema.extend(values.values())
+                x_extrema.append(x)
             else:
                 x = categories.index(str(field(row,p["x"])))+slot if kind=="bar" else num(row,p["x"])
                 y = num(row,p["y"])*mult
                 interval = limits(row,p,mult)
                 extrema.extend(interval or [y])
+                x_interval=horizontal_limits(row,p) if kind in ('scatter','line') else None
+                x_extrema.extend(x_interval or [x])
                 if kind=="bar":
                     art = ax.bar([x],[y],width=.72/len(groups),color=color,edgecolor="white",linewidth=.6)[0]
                 else:
-                    art = ax.plot([x],[y],linestyle="none",marker=MARKERS[gi%len(MARKERS)],markersize=p.get("marker_size",4),color=color)[0]
+                    art = ax.plot([x],[y],linestyle="none",marker=marker_map[group],markersize=p.get("marker_size",4),color=color,alpha=alpha)[0]
                     series_lines.setdefault(group,[]).append((x,y,record))
                 bind.update({"plot_x":x,"plot_y":y,"color":color})
+                if kind in ("scatter","line"):
+                    bind.update({"marker":marker_map[group],"alpha":alpha})
                 if interval is not None:
                     lo,hi = interval
-                    stem = ax.plot([x,x],[lo,hi],color="#252525",linewidth=.8,zorder=4)[0]
+                    error_color=color if kind in ('scatter','line') else '#252525'
+                    stem = ax.plot([x,x],[lo,hi],color=error_color,linewidth=.8,zorder=4)[0]
                     stem.set_gid(gid+"-error")
-                    cap = ax.plot([x,x],[lo,hi],linestyle="none",marker="_",markersize=5,color="#252525",zorder=4)[0]
+                    cap = ax.plot([x,x],[lo,hi],linestyle="none",marker="_",markersize=5,color=error_color,zorder=4)[0]
                     cap.set_gid(gid+"-caps")
                     bind["interval"] = [lo,hi]
+                if x_interval is not None:
+                    lo,hi=x_interval
+                    stem=ax.plot([lo,hi],[y,y],color=color,linewidth=.8,zorder=4)[0]
+                    stem.set_gid(gid+'-x-error')
+                    cap=ax.plot([lo,hi],[y,y],linestyle='none',marker='|',markersize=5,color=color,zorder=4)[0]
+                    cap.set_gid(gid+'-x-caps')
+                    bind['x_interval']=[lo,hi]
                 if p.get("show_values"):
                     label = ax.annotate(format(y,p.get("value_format",".3g")),(x,max(interval or [y])),xytext=(0,4),textcoords="offset points",ha="center",fontsize=plt.rcParams["font.size"]-1)
                     label.set_gid("label-"+gid)
@@ -252,6 +297,13 @@ def build(spec_path,out):
                 line = ax.plot([pt[0] for pt in points],[pt[1] for pt in points],color=color_map[group],linestyle=["-","--","-.",":"][gi%4],zorder=1)[0]
                 line.set_gid(f"series-{pid}-{gi}")
                 axisrec.setdefault("lines",[]).append({"id":f"series-{pid}-{gi}","records":[pt[2] for pt in points],"group":group})
+        panel_overlays=supplied_lines(ax,p,tables,color_map)
+        if panel_overlays and kind not in ("scatter","line"):
+            raise ValueError("Line overlays require numerical scatter/line axes")
+        overlays.extend(panel_overlays)
+        for layer in panel_overlays:
+            extrema.extend(layer["plot_y"])
+            x_extrema.extend(layer['plot_x'])
         if kind=="heatmap":
             ax.set_xlim(-.5,len(categories)-.5)
             ax.set_ylim(len(ycategories)-.5,-.5)
@@ -271,8 +323,8 @@ def build(spec_path,out):
                 raise ValueError("Log bar baseline is undefined; use points or a task-specific implementation")
             if yscale=="log" and min(extrema)<=0:
                 raise ValueError("Log y would discard nonpositive value/uncertainty")
-            if xscale=="log" and any(num(r,p["x"])<=0 for r in data):
-                raise ValueError("Log x would discard nonpositive values")
+            if xscale=="log" and min(x_extrema)<=0:
+                raise ValueError("Log x would discard nonpositive values or uncertainty")
             ax.set_xscale(xscale)
             ax.set_yscale(yscale)
             if kind=="bar":
@@ -292,20 +344,24 @@ def build(spec_path,out):
                 ax.set_ylim(lo,hi)
             if p.get("x_limits"):
                 lo,hi = [number(v,"x_limits") for v in p["x_limits"]]
-                xs = [b["plot_x"] for b in bindings if b["panel"]==pid]
+                xs = x_extrema
                 if lo>=hi or (xscale=="log" and lo<=0):
                     raise ValueError("Invalid x limits")
                 if (min(xs)<lo or max(xs)>hi) and not p.get("clipping_reason"):
-                    raise ValueError("x_limits clip data")
+                    raise ValueError("x_limits clip data or uncertainty")
                 ax.set_xlim(lo,hi)
         if categories:
             ax.set_xticks(range(len(categories)),categories,rotation=p.get("x_rotation",0))
         if groupfield and kind!="heatmap":
-            handles = [Line2D([],[],color=color_map[g],marker=MARKERS[i%len(MARKERS)],linestyle="-" if kind=="line" else "none",label=g) for i,g in enumerate(groups)]
-            legend = ax.legend(handles=handles,loc=p.get("legend_location","best"),fontsize=plt.rcParams["font.size"]-1)
+            handles = [Line2D([],[],color=color_map[g],marker=marker_map[g],alpha=alpha if kind in ("scatter","line") else 1,linestyle="-" if kind=="line" else "none",label=g) for i,g in enumerate(groups)]
+            legend_options={'bbox_to_anchor':(1.02,.5),'loc':'center left'} if p.get('legend_outside') else {'loc':p.get('legend_location','best')}
+            legend = ax.legend(handles=handles,title=p.get("legend_title"),fontsize=plt.rcParams["font.size"]-1,**legend_options)
             legend.set_gid("legend-"+pid)
-        if p.get("error_kind"):
-            ax.text(1,1.015,"Error: "+p["error_kind"],transform=ax.transAxes,ha="right",va="bottom",fontsize=plt.rcParams["font.size"]-1).set_gid("error-kind-"+pid)
+            for i,handle in enumerate(legend.legend_handles):
+                handle.set_gid(f"legend-symbol-{pid}-{i}")
+        error_labels=[prefix+str(p[key]) for key,prefix in (('x_error_kind','X: '),('error_kind','Y: ')) if p.get(key)]
+        if error_labels:
+            ax.text(1,1.015,'; '.join(error_labels),transform=ax.transAxes,ha="right",va="bottom",fontsize=plt.rcParams["font.size"]-1).set_gid("error-kind-"+pid)
         axis_records.append(axisrec)
     fig.canvas.draw()
     # Freeze positions before the SVG renderer changes text metrics.
@@ -344,18 +400,28 @@ def build(spec_path,out):
         el.set("data-source",bind["source"])
         el.set("data-record",str(bind["record"]))
         el.set("data-map","source-map.json#"+bind["id"])
+        if bind['kind'] in ('scatter','line'):
+            use=el.xpath('.//s:use[@x][@y]',namespaces={'s':'http://www.w3.org/2000/svg'})[0]
+            ref=use.get('{http://www.w3.org/1999/xlink}href',use.get('href','')).lstrip('#')
+            bind['marker_svg_path']=elements[ref].get('d')
         for column in set(bind["fields"].values())|set(bind.get("box_fields",{}).values()):
             key = f"{bind['source']}:{bind['record']}:{column}"
             reverse.setdefault(key,[]).append(bind["id"])
+    for layer in overlays:
+        elements[layer['id']].set('data-source',layer['source'])
+        elements[layer['id']].set('data-map','source-map.json#'+layer['id'])
+        for record in layer['records']:
+            for column in set(layer['fields'].values()):
+                reverse.setdefault(f"{layer['source']}:{record}:{column}",[]).append(layer['id'])
     tree.write(str(svg),encoding="utf-8",xml_declaration=True)
     dump(out/"source-map.json",{"version":1,"case_id":spec.get("case_id"),"sources":manifest,
-                                "panels":axis_records,"marks":bindings,"source_to_marks":reverse,"font":font,
+                                "panels":axis_records,"marks":bindings,"overlays":overlays,"source_to_marks":reverse,"font":font,
                                 "spec_sha256":sha(out/"spec.json"),"software":versions()})
     # Reproduction is self-contained apart from documented standard packages/fonts.
     support = out/"reproduce-support"
     (support/"scripts").mkdir(parents=True,exist_ok=True)
     (support/"styles").mkdir(exist_ok=True)
-    for name in ("figure.py","audit.py","common.py","export_svg.py"):
+    for name in ("figure.py","audit.py","common.py","export_svg.py","layers.py"):
         shutil.copyfile(ROOT/"scripts"/name,support/"scripts"/name)
     for path in (ROOT/"styles").iterdir():
         if path.is_file():

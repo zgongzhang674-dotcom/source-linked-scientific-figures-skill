@@ -26,7 +26,9 @@ For a table, inspect headers, data types, sample identifiers, units, missingness
 
 ### Data chart / multipanel chart
 
-Use `scripts/figure.py` with a JSON spec (see [specification](references/specification.md)). This wraps Matplotlib, applies vendored SciencePlots styles, preserves text in SVG, snapshots source files, creates stable IDs for marks, and records source row/field plus transformations. Supports grouped bars, line/scatter with supplied uncertainties, heatmap cells, and precomputed box summaries. It does not infer a scientific mapping. The Agent must choose the correct fields and labels from evidence.
+Use `scripts/figure.py` with a JSON spec (see [specification](references/specification.md)). This wraps Matplotlib, applies vendored SciencePlots styles, preserves text in SVG, snapshots source files, creates stable IDs for marks, and records source row/field plus transformations. Supports grouped bars, line/scatter with supplied uncertainty on both numerical axes, heatmap cells, precomputed box summaries, and source-supplied line overlays. It does not infer a scientific mapping. The Agent must choose the correct fields and labels from evidence.
+
+If the reference figure contains fitted curves or other statistical layers, retain them using supplied result tables and explicit `source_locator`/`method_note` entries. Keep original observations distinct from fitted coordinates. The helper does not fit models. If reproducing a published method is explicitly part of the task, retain its analysis code, raw-data hash, exact method and resulting table; otherwise report missing statistical results rather than substituting a new analysis. Inspect the original caption for uncertainty on **both** axes; do not silently omit horizontal errors. Choose marker shape, alpha, legend title and outside placement from the actual figure/template, and compare the final rendered figure at its target physical size.
 
 ```bash
 python <skill>/scripts/figure.py /app/work/figure-spec.json --out /app/output/figure01
@@ -51,7 +53,7 @@ Perform all six checks on the **final saved artifacts**:
 
 - Scientific entities: correct names, qualifiers, species and source-backed meaning.
 - Spatial/relational semantics: panel correspondence, containment, arrow direction/type, scale and time order.
-- Data encoding: independently reopen source cells; check mark values, extrema, unit conversions, errors, legend colors and annotations. `audit.py` checks source hashes/cells and SVG geometry for supported bars/points/error stems/heatmap cells/box summaries; it is not a scientific truth oracle.
+- Data encoding: independently reopen source cells; check mark values, extrema, unit conversions, errors, legend colors and annotations. `audit.py` checks source hashes/cells, expected record coverage, saved SVG geometry for bars/points/horizontal and vertical error stems/heatmap cells/box summaries, supplied line coordinates, and legend symbol consistency; it is not a scientific truth oracle.
 - Labels: units and axis multipliers, ticks, series order, uncertainty definition, sample size and significance provenance. Check glyph coverage and missing-font warnings. Do not declare uncertainty a confidence interval unless the source says so.
 - Editability: parse final SVG, retain text and IDs; open or inspect native Office objects. A vector extension alone does not establish editability.
 - Exports: inspect actual dimensions/pixels/DPI/color mode/fonts and view actual rendered PNG/PDF. Check cropping, overlaps, arrowheads, small text and Chinese characters at target size. Read export reports; fix errors and render again. Font checks do not replace visual inspection. CMYK/ICC or font-embedding requirements need actual conversion/inspection; report unmet requirements explicitly.

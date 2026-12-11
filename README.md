@@ -1,6 +1,6 @@
 # Source-linked scientific figures
 
-A callable Skill for generating and editing scientific figures from actual source material. Entry point: `SKILL.md`. Version: 1.0.0. The shipped CSV is **synthetic interface demonstration data**, not a formal challenge case or a claimed research result.
+A callable Skill for generating and editing scientific figures from actual source material. Entry point: `SKILL.md`. Version: 1.1.0. The shipped CSV is **synthetic interface demonstration data**, not a formal challenge case or a claimed research result.
 
 ## Install and run
 
@@ -48,6 +48,8 @@ Scripts deliberately refuse missing columns, nonfinite values, negative uncertai
 ## Local checks
 
 Run `python tests/selftest.py --out /tmp/figure-selftest` to generate synthetic test inputs and inspect actual artifacts. The source-controlled suite covers supported chart types, Chinese labels, original-source edits, stale preconditions, corrupted geometry and metadata, and standalone reproduction. See [local validation](references/local-validation.md) for the observed results and the comparison with direct Matplotlib + SciencePlots. These checks do not estimate official Agent scores.
+
+Run `python tests/advanced_test.py --out /tmp/figure-layer-tests` for supplied line layers, named colors, marker/legend consistency, transparency, horizontal uncertainties, omitted-record detection and invalid-input handling. Version 1.1 adds these checks and plotting options without performing statistical estimation. See [real-work comparison](references/real-work-comparison.md) for the scientific figures that motivated the changes and the limits of that comparison.
 
 To reproduce the component comparison after running the self-test: `python tests/compare_upstream.py --selftest-output /tmp/figure-selftest --out /tmp/upstream-comparison`. It uses the same vendored upstream style files; no extra package or service is required.
 

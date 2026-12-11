@@ -13,7 +13,7 @@ Top level:
 | `panels` | Ordered panel objects described below |
 | `width_mm`, `height_mm`, `dpi` | Exact physical size and raster resolution; defaults 180,110,300 |
 | `columns` | Grid columns; default up to 2 |
-| `title`, `caption` | Source-appropriate figure text; caption may document errors/n/statistics |
+| `title`, `subtitle`, `caption` | Source-appropriate figure text; caption may document errors/n/statistics |
 | `font_family`, `font_size` | Requested font and size; default tested sans-serif selection and 9 pt |
 | `transparent` | Boolean; default white background |
 
@@ -23,9 +23,12 @@ Panel required fields: `id` (letter followed by letters/digits/dot/dash/undersco
 
 Common optional fields: `title`, `group`, `group_order`, `category_order`, `colors` (group-name to color dictionary), `records` (1-based data record numbers, requires `selection_reason`), `x_rotation`, `show_values`, `value_format`, `legend_location`, `x_limits`, `y_limits`, `x_scale`/`y_scale` (`linear` or `log`). `y_multiplier` must be positive and requires `transformation_reason` when not 1; this is explicit unit conversion, not inference. Arbitrary transforms should be performed transparently upstream with recorded source bindings. Cropping data or color ranges requires a task-supported `clipping_reason` and still needs scientific review.
 
+Style fields: `markers` maps group names to supported marker symbols (`o,s,^,D,v,P,X,<,>,*,+,x`); `marker_size` is in points; `marker_alpha` is greater than 0 and at most 1. `legend_title` names the grouping variable; `legend_outside:true` puts the legend to the right and reserves layout space, overriding `legend_location`. `title_weight` defaults to bold and can be normal. `grid:true` adds a light major grid. Colors are normalized to RGB hex, so named colors and hex aliases are checked consistently. Legend glyph shape is compared after normalization because legend markers may be larger than data markers.
+
 - `bar`: `x` categorical, `y` numerical; group values are dodged in stable order. One row per category/group. Bars include zero, and logarithmic bars are refused.
 - `line` / `scatter`: `x` and `y` numerical; `group` separates series. Lines sort each series by numeric x while retaining original row IDs; duplicate x in a series is refused. A scatter can contain repeated x.
 - Uncertainty for those three kinds: `error` is a nonnegative symmetric magnitude; alternatively `error_low` and `error_high` are absolute lower/upper endpoints. Always supply `error_kind` (e.g. the source's SD, SEM or 95% CI). Both interval endpoints must bracket y. `n` identifies a source sample-size column; the Agent must make the caption consistent with it.
+- Horizontal uncertainty for numerical scatter/line charts: `x_error` is a nonnegative magnitude; alternatively `x_error_low` and `x_error_high` are absolute endpoints bracketing x. Supply `x_error_kind` independently of `error_kind`. The two axes may describe different uncertainty types. Horizontal errors participate in limits/log-domain checks and saved-geometry validation. No extra unit conversion is inferred for x.
 - `heatmap`: `x`,`y` are column/row categories; add `value` (numeric field), optional `row_order`,`vmin`,`vmax`,`cmap`,`color_label`. Cells are individual editable vector rectangles. No missing cell is imputed; inspect the intended table completeness. Color mapping is checked against supplied values.
 - `box`: `x` categorical, `y` is a reference value column, plus `box` mapping with exactly `q1`, `med`, `q3`, `whislo`, `whishi` to source columns. Renders supplied statistics with Matplotlib `bxp`. It does not derive quartiles, infer sample sizes, or fabricate outliers. If the task needs raw points/outliers, add them from real source data with provenance using an adapted plotting script.
 
@@ -36,6 +39,16 @@ Example box map:
 ```
 
 The chart generator emits editable sources and checks, not the case's final `result.json`. The Agent must retain and complete the original case-specific contract and add actual source/semantic review. Missing fonts, scientific ambiguity, complex annotation overlays and target-journal constraints cannot be decided from numeric geometry alone.
+
+## Source-supplied line overlays
+
+A scatter/line panel can include `overlays`, a list of objects with `id`, `kind:"line"`, `source`, `x`, `y`, `source_locator` and `method_note`. The `source` must name an actual table in the top-level sources list. Optional `group`, `records`/`selection_reason`, `colors`, `alpha`, `linewidth`, `linestyle` (`-`, `--`, `-.`, `:`), and `y_multiplier`/`transformation_reason` work explicitly. Each group needs at least two distinct x coordinates. Lines are sorted by x; all knots retain their original row numbers and source values. They inherit matching series colors unless supplied explicitly. The main legend describes observation groups; explain the line meaning in the caption.
+
+```json
+{"overlays":[{"id":"fit","kind":"line","source":"supplied-model-results","x":"predictor","y":"predicted_mean","group":"species","source_locator":"model-results.csv, approved analysis run 12","method_note":"Predictions supplied by the analysis task; no fitting or new model selection in this plotting step"}]}
+```
+
+`source-map.json.overlays` records line IDs, all contributing raw cells and row IDs. The reverse index includes line IDs as well as observation mark IDs. The audit independently reopens the supplied table and verifies every saved line knot, color and opacity. This proves faithful plotting of supplied coordinates, not validity of the upstream model or a causal biological claim. Preserve any upstream derivation files separately when required by the workorder.
 
 ## SVG edits
 

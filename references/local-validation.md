@@ -6,6 +6,8 @@ Run `python tests/selftest.py --out /tmp/figure-selftest` to generate the toy in
 
 Latest observed local result: **28/28 checks passed** on Python 3.12.3, Matplotlib 3.11.2, CairoSVG 2.9.1 and Poppler 24.02.0. Tested Python package versions are in `requirements-tested.txt`. Chinese labels used an installed Noto Sans CJK font; SVG requires compatible fonts on the editing machine and PDF font embedding was inspected.
 
+Version 1.1 additionally passed **14/14** checks in `tests/advanced_test.py`: externally supplied line coordinates, named colors, marker/legend consistency, transparency, missing-record/overlay detection, provenance requirements, horizontal symmetric/asymmetric errors, invalid horizontal uncertainty semantics, clipping and log-domain rejection. Legend glyph comparison normalizes marker scale, and visible style overrides are inspected instead of confusing hidden SVG definitions with painted symbols. The core box test also checks explicit x limits. See [real-work comparison](real-work-comparison.md) for the inspected published figures, the actual source-table checks, and the distinction between qualitative comparison and exact numerical reproduction.
+
 | Check | Observed result |
 | --- | --- |
 | grouped_bar | pass |

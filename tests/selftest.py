@@ -72,7 +72,7 @@ heat={'sources':[{'id':'m','path':'matrix.json'}],'width_mm':120,'height_mm':90,
 check('vector_heatmap',lambda:generate('heatmap',heat))
 
 dump(RUN/'box.json',[{'category':c,'median':m,'q1':m-1,'q3':m+1,'lo':m-2,'hi':m+3} for c,m in [('A',3),('B',7)]])
-box={'sources':[{'id':'b','path':'box.json'}],'width_mm':120,'height_mm':90,'panels':[{'id':'b','kind':'box','source':'b','x':'category','y':'median','x_label':'Condition','y_label':'Signal (a.u.)','box':{'q1':'q1','med':'median','q3':'q3','whislo':'lo','whishi':'hi'}}]}
+box={'sources':[{'id':'b','path':'box.json'}],'width_mm':120,'height_mm':90,'panels':[{'id':'b','kind':'box','source':'b','x':'category','y':'median','x_label':'Condition','y_label':'Signal (a.u.)','x_limits':[-.5,1.5],'box':{'q1':'q1','med':'median','q3':'q3','whislo':'lo','whishi':'hi'}}]}
 check('supplied_box_summaries',lambda:generate('box',box))
 
 cjk=copy.deepcopy(example)
