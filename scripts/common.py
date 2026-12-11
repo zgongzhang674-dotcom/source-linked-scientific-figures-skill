@@ -6,6 +6,40 @@ import importlib.metadata
 import json
 import math
 import re
+import shutil
+
+
+def snapshot_attachments(spec,base,out):
+    """Copy explicitly supplied papers, workorders and analysis evidence, without executing them."""
+    out=Path(out);records=[];ids=set()
+    for item in spec.get('attachments',[]):
+        key=identifier(item['id'])
+        if key in ids or not item.get('role') or not item.get('locator'):
+            raise ValueError('Attachments need unique id, role and locator')
+        ids.add(key);src=Path(item['path'])
+        if not src.is_absolute():src=Path(base)/src
+        src=src.resolve();target=out/'evidence'/(key+src.suffix)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        if src!=target:shutil.copyfile(src,target)
+        item['path']=target.relative_to(out).as_posix()
+        records.append({'id':key,'snapshot':item['path'],'sha256':sha(target),'role':item['role'],'locator':item['locator']})
+    dump(out/'evidence-manifest.json',records)
+    return records
+
+
+def audit_attachments(out,spec,records):
+    errors=[];out=Path(out).resolve()
+    expected={a['id']:a for a in spec.get('attachments',[])}
+    if set(expected)!={r['id'] for r in records} or len(records)!=len(expected):
+        errors.append('Attachment coverage mismatch')
+    for record in records:
+        item=expected.get(record['id'],{})
+        path=(out/record['snapshot']).resolve()
+        if not path.is_relative_to(out) or not path.is_file() or sha(path)!=record['sha256']:
+            errors.append('Missing/changed attachment: '+record['id'])
+        if item.get('path')!=record['snapshot'] or item.get('role')!=record['role'] or item.get('locator')!=record['locator']:
+            errors.append('Attachment metadata mismatch: '+record['id'])
+    return errors
 
 
 def dump(path, value):

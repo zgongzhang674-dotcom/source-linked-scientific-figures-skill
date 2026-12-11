@@ -1,6 +1,6 @@
 # Source-linked scientific figures
 
-A callable Skill for generating and editing scientific figures from actual source material. Entry point: `SKILL.md`. Version: 1.1.0. The shipped CSV is **synthetic interface demonstration data**, not a formal challenge case or a claimed research result.
+A callable Skill for generating and editing scientific figures from actual source material. Entry point: `SKILL.md`. Version: 1.2.0. Shipped examples are **synthetic interface demonstration data**, not formal challenge cases or claimed research results.
 
 ## Install and run
 
@@ -35,6 +35,8 @@ For a manually authored evidence-grounded diagram:
 python scripts/export_svg.py diagram.svg --out /tmp/diagram --dpi 300
 ```
 
+For explicit evidence-linked entities, relations, compartments and layout, run `python scripts/diagram.py examples/diagram.json --out /tmp/diagram-example`. Read [diagram specification](references/diagram-specification.md); the helper includes editable sub/superscripts, source snapshots, actual exports and standalone replay. It does not infer mechanisms or implement all SBGN notation. For edits of real SVG children and companion maps, see [edit/replay workflow](references/edit-reproduction.md). Evidence attachments and edited-figure replay retain declared materials; the Agent must still identify needed context and disclose missing upstream evidence.
+
 Read `references/specification.md` for configuration and patch examples, and `references/scientific-workflow.md` for paper-grounded diagrams, complex edits and non-chart cases. Exports use RGB/RGBA, not certified CMYK. When a task requires a journal-specific ICC profile, embedding all SVG fonts, EPS, TIFF or native editable Office, adapt the workflow to the actual requested format and report actual checks. Do not rename an extension as a conversion.
 
 ## Method and failure handling
@@ -50,6 +52,8 @@ Scripts deliberately refuse missing columns, nonfinite values, negative uncertai
 Run `python tests/selftest.py --out /tmp/figure-selftest` to generate synthetic test inputs and inspect actual artifacts. The source-controlled suite covers supported chart types, Chinese labels, original-source edits, stale preconditions, corrupted geometry and metadata, and standalone reproduction. See [local validation](references/local-validation.md) for the observed results and the comparison with direct Matplotlib + SciencePlots. These checks do not estimate official Agent scores.
 
 Run `python tests/advanced_test.py --out /tmp/figure-layer-tests` for supplied line layers, named colors, marker/legend consistency, transparency, horizontal uncertainties, omitted-record detection and invalid-input handling. Version 1.1 adds these checks and plotting options without performing statistical estimation. See [real-work comparison](references/real-work-comparison.md) for the scientific figures that motivated the changes and the limits of that comparison.
+
+Run `python tests/workflow_test.py --out /tmp/figure-workflow-tests` for the v1.2 diagram, real-child edit, attachment, saved-label and edited-figure replay checks. The observed 28 core + 14 layer + 26 workflow checks are synthetic engineering validation, not an official score or a baseline Agent experiment. Real paper and independent invocation evidence is described in [v1.2 validation](references/v12-validation.md).
 
 To reproduce the component comparison after running the self-test: `python tests/compare_upstream.py --selftest-output /tmp/figure-selftest --out /tmp/upstream-comparison`. It uses the same vendored upstream style files; no extra package or service is required.
 

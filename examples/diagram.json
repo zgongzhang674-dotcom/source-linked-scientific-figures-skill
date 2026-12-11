@@ -1,0 +1,16 @@
+{
+ "case_id":"synthetic-diagram-interface","width_mm":120,"height_mm":78,"font_size":9,
+ "title":"Synthetic diagram example",
+ "caption":"Example only. Dashed line: indirect association.\nT-bar: inhibition; molecular directness unspecified.",
+ "sources":[{"id":"demo","path":"diagram-evidence.txt","description":"Fictitious interface workorder"}],
+ "regions":[{"id":"zone","role":"compartment","label":"Fictitious compartment","x":3,"y":12,"width":114,"height":53,"evidence":[{"source":"demo","locator":"line 2","statement":"The fictitious entities share this compartment."}]}],
+ "nodes":[
+  {"id":"A","label":"Entity A","x":10,"y":26,"width":26,"height":10,"region":"zone","evidence":[{"source":"demo","locator":"line 2","statement":"Fictitious entity A."}]},
+  {"id":"B","label":"Entity B","x":84,"y":26,"width":26,"height":10,"region":"zone","evidence":[{"source":"demo","locator":"line 2","statement":"Fictitious entity B."}]},
+  {"id":"I","label":"Agent I","x":42,"y":50,"width":28,"height":10,"region":"zone","evidence":[{"source":"demo","locator":"line 2","statement":"Fictitious agent I."}]}
+ ],
+ "edges":[
+  {"id":"association","from":"A","to":"B","relation":"association","directness":"indirect","evidence":[{"source":"demo","locator":"line 3","statement":"Indirect association, no directional causality."}]},
+  {"id":"inhibition","from":"I","to":"B","relation":"inhibition","directness":"unspecified","via":[[97,55]],"evidence":[{"source":"demo","locator":"line 4","statement":"Inhibition of B by I; directness unspecified."}]}
+ ]
+}

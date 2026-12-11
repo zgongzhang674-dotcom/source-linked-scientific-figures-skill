@@ -1,0 +1,4 @@
+Synthetic interface example only. There is no biological experiment or claim here.
+The fictitious compartment contains Entity A, Entity B, and Agent I.
+Draw an indirect association between A and B, without a directional arrow.
+Draw inhibition from I to B using a perpendicular bar. Molecular directness is unspecified.

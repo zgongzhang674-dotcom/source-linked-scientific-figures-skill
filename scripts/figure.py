@@ -18,7 +18,7 @@ from matplotlib.text import Text
 import numpy as np
 from lxml import etree
 
-from common import dump, font_for, identifier, number, read_json, read_table, sha, versions
+from common import dump, font_for, identifier, number, read_json, read_table, sha, versions, snapshot_attachments
 from export_svg import render
 from layers import supplied_lines
 
@@ -113,6 +113,7 @@ def build(spec_path,out):
                          "records":len(records),"sheet":source.get("sheet"),"description":source.get("description"),
                          "upstream_evidence":source.get("upstream_evidence",[]),
                          "locator_convention":"record is 1-based data record; table_row is 1-based including header; CSV multiline records are not physical text lines"})
+    attachments=snapshot_attachments(normalized,spec_path.parent,out)
     dump(out/"spec.json",normalized)
     dump(out/"source-manifest.json",manifest)
     width,height = number(spec.get("width_mm",180),"width_mm"),number(spec.get("height_mm",110),"height_mm")
@@ -194,7 +195,9 @@ def build(spec_path,out):
             if len(keys)!=len(set(keys)):
                 raise ValueError("Duplicate categorical marks; do not silently aggregate replicates")
         ax.set_gid("panel-"+pid)
-        ax.set_title(p.get("title",pid.upper()),loc="left",fontweight=p.get("title_weight","bold"))
+        ax.set_title(p.get("title",pid.upper()),loc="left",fontweight=p.get("title_weight","bold")).set_gid('panel-title-'+pid)
+        ax.xaxis.label.set_gid('axis-x-label-'+pid)
+        ax.yaxis.label.set_gid('axis-y-label-'+pid)
         if "x_label" not in p or "y_label" not in p:
             raise ValueError("Explicit x_label and y_label are required; include source units where applicable")
         ax.set_xlabel(p["x_label"])
@@ -416,7 +419,8 @@ def build(spec_path,out):
     tree.write(str(svg),encoding="utf-8",xml_declaration=True)
     dump(out/"source-map.json",{"version":1,"case_id":spec.get("case_id"),"sources":manifest,
                                 "panels":axis_records,"marks":bindings,"overlays":overlays,"source_to_marks":reverse,"font":font,
-                                "spec_sha256":sha(out/"spec.json"),"software":versions()})
+                                "spec_sha256":sha(out/"spec.json"),"software":versions(),
+                                "attachments":attachments,"label_checks_version":1})
     # Reproduction is self-contained apart from documented standard packages/fonts.
     support = out/"reproduce-support"
     (support/"scripts").mkdir(parents=True,exist_ok=True)

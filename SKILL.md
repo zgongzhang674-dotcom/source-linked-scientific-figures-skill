@@ -39,15 +39,17 @@ Set exact required dimensions, units, DPI, panel arrangement, scale and labels i
 
 ### Edit an existing figure
 
-Inspect the existing source and render it before editing. Preserve original bytes as a separate artifact and record their SHA256. Keep existing nodes, definitions, IDs, data, layer order and layout wherever unrelated to the requested change. Use `scripts/svg_edit.py` for exact-ID, old-value-checked SVG text/style/attribute patches; see the specification. It reports all changed element paths and renders the edited source. Do not replace an original with a lookalike, turn all text into paths, or flatten editable diagrams into one image. Editing geometric/data attributes requires rechecking values and updating their provenance, not just a visual review.
+Inspect the existing source and render it before editing. Preserve original bytes as a separate artifact and record their SHA256. Keep existing nodes, definitions, IDs, data, layer order and layout wherever unrelated to the requested change. Use `scripts/svg_edit.py` for exact-ID, old-value-checked SVG text/style/attribute patches. It supports a unique un-IDed child of an identified group and creates replay of the actual edit. For mapped charts/diagrams use `--bundle` and explicit companion JSON updates, then rerun the audit; read [edit and reproduction](references/edit-reproduction.md). Do not replace an original with a lookalike, turn all text into paths, or flatten editable diagrams into one image. Geometric/data edits require updated evidence and scientific checks.
 
 For PPTX/DOCX edit the original package using available native tools, preserve unaffected content and render an actual PDF/PNG preview. Do not call an SVG inside a slide an editable Office chart if individual elements cannot be edited. When only a raster exists, retain it; clearly label any traced reconstruction and unverified measurements. See [scientific-workflow](references/scientific-workflow.md).
 
 ### Mechanism or process diagram
 
-Read the primary evidence and draw only supported entities and relations. A diagram should explain the case's scientific mechanism or workflow, not merely display quotations. Use editable SVG groups with human-readable IDs, `<text>` labels, separate relation paths and arrowheads; reuse XML/SVG tools instead of a screenshot. Preserve source-to-entity and source-to-edge locators, relation types, compartments and uncertainty. Render with `scripts/export_svg.py`. For source editing, use the original SVG as the base. See [scientific-workflow](references/scientific-workflow.md) for evidence and layout checks.
+Read the primary evidence and draw only supported entities and relations. A diagram should explain the scientific mechanism or workflow, not merely display quotations. Use `scripts/diagram.py` for explicit evidence-linked nodes/relations/layout; read [diagram specification](references/diagram-specification.md). It produces layered editable SVG, actual PDF/PNG, copied sources, structural checks and standalone reproduction. It does not infer mechanisms or certify SBGN compliance. Use native SVG for unsupported notation and render with `scripts/export_svg.py`. For source editing use the original as the base. See [scientific-workflow](references/scientific-workflow.md) for evidence and layout checks.
 
 ## Validate the real files
+
+Include actual needed workorders, papers and approved analysis evidence with `attachments` (see [evidence packaging](references/edit-reproduction.md)); check that delivered source locators resolve to real files. After an edit, replay the edited figure into a fresh directory, not only the pre-edit generator.
 
 Perform all six checks on the **final saved artifacts**:
 

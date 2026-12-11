@@ -1,0 +1,21 @@
+# Evidence-linked diagrams
+
+Run `python scripts/diagram.py spec.json --out NEW_DIRECTORY`, then `python scripts/diagram_audit.py NEW_DIRECTORY`. This renders explicit layout and evidence into editable SVG, real PDF/PNG, `diagram-spec.json`, `diagram-map.json`, copied sources and a standalone `reproduce.py`. It does not infer mechanisms or claim full SBGN compliance. Try `examples/diagram.json` for a synthetic interface example; its entities are fictitious.
+
+Specify physical `width_mm`, `height_mm`, optional `dpi` (300), `font_size` in points (9), `font_family`, `transparent`, `title`, and `caption`. Use explicit line breaks for long captions/labels. All boxes and route coordinates are in millimetres. Font metrics are used to reject overflowing node labels; scientific names are not silently shrunk.
+
+`sources` is a list of `{id,path,description?}`. Relative paths resolve beside the input spec. PDFs, workorders and other actual files are copied with hashes. Every node, edge and region needs `evidence: [{source,locator,statement}]`, with actual page/figure/caption/table/workorder locators and a concise supported statement. A string claiming support is not verification: inspect the actual source yourself.
+
+`nodes` contains `{id,label,x,y,width,height,evidence}`. Optional `region` binds it to an enclosing region. Optional `fill`, `radius`, `font_size` control appearance. Keep identity, state, species and localization explicit. `regions` contains the same box/evidence fields plus `role` (`panel`, `compartment`, or `group`) and a label. A branch group is not a biological compartment. Nested region backgrounds are drawn in input order.
+
+For editable superscripts/subscripts, add `label_runs:[{"text":"MAP2K"},{"text":"A","script":"sub"}]` while retaining a canonical `label:"MAP2K_A"`. Script is `normal`, `sub`, or `super`; glyphs remain separate text spans. Optional node `padding_mm` (default 1), root `arrow_size_mm` (default 2.5) and `edge_width_mm` (default 0.4) support compact physical layouts. Reinspect at the actual requested width; readability on a zoomed preview is insufficient.
+
+`edges` contains `{id,from,to,relation,directness,evidence}`. Relations: `activation`, `inhibition`, `association`, `transition`, `transport`. Activation/transition/transport use an arrow, inhibition a perpendicular bar, association no arrow. Explain conventions in the caption and preserve scientific meaning. Directness is `direct`, `indirect`, or `unspecified`; indirect edges are dashed. `unspecified` does not assert direct molecular binding. For detailed process-description notation, use explicit process nodes and appropriate native tools; this helper is not a biological ontology.
+
+Optional `via: [[x,y],...]` gives waypoints; endpoints are clipped to source/target rectangles. Self-loops need at least two waypoints. Routes outside the canvas or entering any node interior are rejected, including a return through their source. Parallel edges and crossings require caller-designed routing and visual review. Optional edge `label` needs `label_xy` and optional `label_width`.
+
+Region headers are drawn near each region's upper-left corner. Reserve space for them when placing entities and routing branches; nested region backgrounds and later-drawn nodes may cover earlier labels. Structural audit does not certify label visibility or collision-free routing. If the source uses different panel/group conventions, adjust the spec layout or make explicit old-value-checked SVG edits, retaining the original and updating companion metadata for semantic/layout changes.
+
+Inspect real PNG and PDF previews at publication size. Review every edge against the paper, absence of invented feedback, entity states, compartments, labels, arrowheads and crossings. Mechanical checks cover IDs, evidence coverage/source hashes, node labels/boxes, relation metadata, marker types, directness, saved routes and endpoint attachment. They do not establish biological truth or detect every overlap. Save a separate actual scientific/visual review.
+
+Run `python OUTPUT/reproduce.py --out NEW_OUTPUT` with documented dependencies. Exact SVG bytes can be compared in the same environment; font/renderer changes can alter PDF/PNG and require renewed inspection.

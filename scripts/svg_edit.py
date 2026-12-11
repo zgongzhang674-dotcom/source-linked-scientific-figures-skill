@@ -19,8 +19,12 @@ def signatures(tree):
     return out
 
 
-def edit(source,patch_path,out,dpi=300):
+def edit(source,patch_path,out,dpi=300,bundle=None):
     source,patch_path,out=Path(source).resolve(),Path(patch_path).resolve(),Path(out).resolve()
+    if source==out/'figure.svg':
+        raise ValueError('Choose a new output directory; do not overwrite the editable input')
+    if bundle and (out==Path(bundle).resolve() or out.is_relative_to(Path(bundle).resolve())):
+        raise ValueError('Edited output must be outside the input bundle')
     patch=read_json(patch_path)
     if patch.get("source_sha256")!=sha(source):
         raise ValueError("Source fingerprint missing or stale; inspect the actual original before editing")
@@ -35,6 +39,15 @@ def edit(source,patch_path,out,dpi=300):
         if not op.get("reason") or not op.get("source_locator"):
             raise ValueError("Every edit needs reason and source_locator (workorder for style edits)")
         node=nodes[op["id"]]
+        # Real Matplotlib SVGs give the parent an ID, while text/use/path children
+        # frequently have no ID. Resolve only one vetted descendant of that parent.
+        if op.get('selector'):
+            if op['selector'] not in ('./s:text','./s:tspan','.//s:tspan','.//s:use','./s:path','./s:rect'):
+                raise ValueError('Unsupported relative child selector')
+            selected=node.xpath(op['selector'],namespaces={'s':'http://www.w3.org/2000/svg'})
+            if len(selected)!=1:
+                raise ValueError('Child selector must resolve exactly one element')
+            node=selected[0]
         mode=op["op"]
         if "old" not in op:
             raise ValueError("Every edit needs an explicit expected old value, including null")
@@ -76,13 +89,17 @@ def edit(source,patch_path,out,dpi=300):
     if set(changed)-allowed or set(before)!=set(after):
         raise ValueError("Patch altered untargeted structure")
     out.mkdir(parents=True,exist_ok=True)
+    if bundle:
+        from edit_package import retain_bundle
+        retain_bundle(bundle,out,patch)
     original=out/"original.svg"
     if source!=original:
         shutil.copyfile(source,original)
     if patch_path!=out/"edits.json":
         shutil.copyfile(patch_path,out/"edits.json")
     # The original is rendered too, rather than reconstructed from the edited tree.
-    render(original,out/"before",dpi)
+    transparent=patch.get('transparent',False)
+    render(original,out/"before",dpi,transparent)
     target=out/"figure.svg"
     tree.write(str(target),encoding="utf-8",xml_declaration=True)
     report={"source_sha256":sha(original),"edited_sha256":sha(target),"changes":changes,
@@ -90,7 +107,9 @@ def edit(source,patch_path,out,dpi=300):
             "untargeted_elements_unchanged":True,"ids_preserved":sorted(ids)==sorted(tree.xpath("//@id")),
             "scientific_review":"required for changed meaning/geometry/data", "visual_review":"pending"}
     dump(out/"change-record.json",report)
-    render(target,out,dpi)
+    render(target,out,dpi,transparent)
+    from edit_package import finish_package
+    finish_package(out,patch,dpi,bool(bundle),report)
     return report
 
 
@@ -100,9 +119,10 @@ def main():
     parser.add_argument("patch")
     parser.add_argument("--out",required=True)
     parser.add_argument("--dpi",type=int,default=300)
+    parser.add_argument('--bundle',help='Input figure bundle: retain source snapshots and apply explicit JSON companion updates')
     args=parser.parse_args()
     try:
-        result=edit(args.source,args.patch,args.out,args.dpi)
+        result=edit(args.source,args.patch,args.out,args.dpi,args.bundle)
         print(f"Edited {len(result['changes'])} targets; preserved source and rendered before/after")
         return 0
     except Exception as exc:

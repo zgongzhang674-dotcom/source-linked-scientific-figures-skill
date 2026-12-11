@@ -6,7 +6,7 @@ import re
 import sys
 from lxml import etree
 from matplotlib import colors, colormaps
-from common import dump, number, read_json, read_table, sha
+from common import dump, number, read_json, read_table, sha, audit_attachments
 from export_svg import parse_svg, NS
 
 
@@ -105,6 +105,7 @@ def audit(out):
     ids=svg.xpath("//@id")
     elements={e.get("id"):e for e in svg.getroot().iter() if e.get("id")}
     errors,checks=[],[]
+    errors.extend(audit_attachments(out,spec,mapping.get('attachments',[])))
     if len(ids)!=len(set(ids)):
         errors.append("Duplicate SVG IDs")
     if sha(out/"spec.json")!=mapping["spec_sha256"]:
@@ -124,6 +125,11 @@ def audit(out):
     for pid,panel in panels.items():
         if panel['spec']!=originals.get(pid):
             errors.append('Mapped panel specification differs from original spec: '+pid)
+        if mapping.get('label_checks_version'):
+            p=originals[pid]
+            for key,want in [('panel-title-'+pid,p.get('title',pid.upper())),('axis-x-label-'+pid,p.get('x_label','')),('axis-y-label-'+pid,p.get('y_label',''))]:
+                actual='\n'.join(''.join(t.itertext()) for t in elements[key].xpath('.//s:text',namespaces=NS)) if key in elements else ''
+                if actual!=want:errors.append('Saved axis/title label differs from specification: '+key)
     expected_reverse={}
     for mark in mapping["marks"]:
         gid=mark["id"]
