@@ -1,0 +1,5 @@
+condition,group,value,sd,n
+Control,Series A,12,1.2,5
+Treatment,Series A,18,1.5,5
+Control,Series B,15,1.0,5
+Treatment,Series B,22,1.8,5

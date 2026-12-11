@@ -1,0 +1,17 @@
+{
+  "example_only": true,
+  "case_id": "synthetic-interface-demo",
+  "title": "Synthetic demonstration",
+  "width_mm": 160,
+  "height_mm": 100,
+  "dpi": 300,
+  "sources": [{"id": "measurements", "path": "measurements.csv", "description": "Invented interface demonstration; not research evidence"}],
+  "panels": [{
+    "id": "a", "kind": "bar", "source": "measurements",
+    "x": "condition", "y": "value", "group": "group",
+    "error": "sd", "error_kind": "SD", "n": "n",
+    "x_label": "Condition", "y_label": "Signal (a.u.)",
+    "title": "A", "show_values": true
+  }],
+  "caption": "Synthetic example only. Bars show supplied values; error bars: SD; n = 5 per group."
+}

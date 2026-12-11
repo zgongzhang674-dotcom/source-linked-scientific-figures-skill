@@ -1,0 +1,8 @@
+matplotlib>=3.8,<4
+numpy>=1.25,<3
+CairoSVG>=2.7,<3
+lxml>=4.9,<7
+Pillow>=10,<14
+fonttools>=4.40,<5
+pypdf>=4,<8
+openpyxl>=3.1,<4
